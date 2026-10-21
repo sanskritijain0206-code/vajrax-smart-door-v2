@@ -121,6 +121,13 @@ export default function AdminLoginScreen() {
 
   return (
     <View style={styles.container}>
+      <Pressable
+        style={styles.backButton}
+        onPress={() => router.replace('/')}
+      >
+        <Text style={styles.backButtonText}>← Back</Text>
+      </Pressable>
+
       <Text style={styles.title}>Admin Login</Text>
 
       <Text style={styles.subtitle}>
@@ -222,5 +229,18 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 8,
+    marginBottom: 16,
+  },
+  backButtonText: {
+    color: '#475569',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
