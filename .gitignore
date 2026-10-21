@@ -8,3 +8,4 @@ secrets.h
 *.key
 .DS_Store
 supabase/.temp/
+firmware/door/wifi_secrets.h
