@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
+  Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -38,10 +40,43 @@ type TempUser = {
   status: string;
 };
 
+type LogFilter = 'ALL' | 'FAILED' | 'DOOR' | 'LOGINS' | 'ACCESS';
+
+const FILTERS: { key: LogFilter; label: string }[] = [
+  { key: 'ALL', label: 'ALL' },
+  { key: 'FAILED', label: 'FAILED' },
+  { key: 'DOOR', label: 'DOOR' },
+  { key: 'LOGINS', label: 'LOGINS' },
+  { key: 'ACCESS', label: 'ACCESS' },
+];
+
+function isFailedLog(l: LogItem) {
+  return l.status === 'FAILED' || l.status === 'REJECTED' || l.event_type.includes('FAILED');
+}
+
+function matchesFilter(l: LogItem, f: LogFilter) {
+  switch (f) {
+    case 'FAILED':
+      return isFailedLog(l);
+    case 'DOOR':
+      return l.event_type.includes('OPEN');
+    case 'LOGINS':
+      return l.event_type.includes('LOGIN');
+    case 'ACCESS':
+      return l.event_type.includes('ACCESS');
+    default:
+      return true;
+  }
+}
+
 export default function ActivityScreen() {
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [users, setUsers] = useState<TempUser[]>([]);
+
+  // UI-only: pull-to-refresh + event filter
+  const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState<LogFilter>('ALL');
 
   useEffect(() => {
     fetchActivity();
@@ -116,13 +151,32 @@ export default function ActivityScreen() {
     }
   }
 
+  async function handlePullRefresh() {
+    setRefreshing(true);
+    await fetchActivity();
+    setRefreshing(false);
+  }
+
+  const visibleLogs = logs.filter((l) => matchesFilter(l, filter));
+
   if (loading) {
     return <LairLoader text="Loading activity logs…" />;
   }
 
   return (
     <LairRoot>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            tintColor={C.cyan}
+            colors={[C.cyan]}
+            progressBackgroundColor="#050d12"
+          />
+        }
+      >
         <BackLink label="Dashboard" onPress={() => router.replace('/admin/dashboard')} />
 
         <LairTitle
@@ -162,12 +216,46 @@ export default function ActivityScreen() {
 
         {/* RECENT ACTIVITY LOGS */}
         <HudPanel title="RECENT EVENTS">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+          >
+            {FILTERS.map((f) => {
+              const on = filter === f.key;
+              const count = logs.filter((l) => matchesFilter(l, f.key)).length;
+              return (
+                <Pressable
+                  key={f.key}
+                  onPress={() => setFilter(f.key)}
+                  style={[
+                    styles.chip,
+                    on && styles.chipOn,
+                    f.key === 'FAILED' && on && styles.chipFailOn,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      on && styles.chipTextOn,
+                      f.key === 'FAILED' && on && { color: C.red },
+                    ]}
+                  >
+                    {f.label} {count}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
           {logs.length === 0 ? (
             <Text style={styles.emptyText}>NO ACTIVITY RECORDED YET</Text>
+          ) : visibleLogs.length === 0 ? (
+            <Text style={styles.emptyText}>NO EVENTS MATCH THIS FILTER</Text>
           ) : (
             <View style={styles.timeline}>
               <View style={styles.timelineLine} />
-              {logs.map((activity) => {
+              {visibleLogs.map((activity) => {
                 const timeStr = new Date(activity.created_at).toLocaleString(
                   undefined,
                   {
@@ -241,6 +329,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 56,
     paddingBottom: 36,
+  },
+  chips: {
+    gap: 8,
+    paddingBottom: 14,
+  },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: C.line,
+    backgroundColor: 'rgba(34,211,238,0.04)',
+  },
+  chipOn: {
+    borderColor: C.cyan,
+    backgroundColor: 'rgba(34,211,238,0.16)',
+  },
+  chipFailOn: {
+    borderColor: C.red,
+    backgroundColor: 'rgba(244,63,94,0.14)',
+  },
+  chipText: {
+    fontFamily: F.displaySemi,
+    fontSize: 9,
+    letterSpacing: 1.5,
+    color: C.mute,
+  },
+  chipTextOn: {
+    color: C.cyan,
   },
   emptyText: {
     fontFamily: F.displaySemi,

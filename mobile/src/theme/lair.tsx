@@ -14,6 +14,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 
 export const C = {
   void: '#030508',
@@ -288,6 +289,9 @@ export function UnlockCore({
         <View style={s.coreRingMid}>
           <Pressable
             onPress={onPress}
+            onPressIn={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+            }}
             disabled={disabled}
             style={({ pressed }) => [s.core, pressed && s.corePressed, disabled && { opacity: 0.6 }]}
           >

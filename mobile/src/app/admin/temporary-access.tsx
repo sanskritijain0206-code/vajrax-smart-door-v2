@@ -3,6 +3,7 @@ import {
   Alert,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,6 +24,8 @@ import {
   LairRoot,
   LairTitle,
 } from '../../theme/lair';
+import { DateTimeField } from '../../theme/DateTimeField';
+import { copyCredentials, shareCredentialsWhatsApp } from '../../theme/share';
 
 
 import { getAdminSession } from '../../lib/session';
@@ -60,6 +63,9 @@ export default function TemporaryAccessScreen() {
   const [startTime, setStartTime] = useState('');
   const [endDate, setEndDate] = useState('');
   const [endTime, setEndTime] = useState('');
+
+  // Pull-to-refresh (UI)
+  const [refreshing, setRefreshing] = useState(false);
 
   // Created credentials modal state
   const [createdModal, setCreatedModal] = useState<CreatedCredentials | null>(null);
@@ -297,6 +303,13 @@ export default function TemporaryAccessScreen() {
     );
   }
 
+  async function handlePullRefresh() {
+    if (!adminToken) return;
+    setRefreshing(true);
+    await fetchUsers(adminToken);
+    setRefreshing(false);
+  }
+
   if (loading) {
     return <LairLoader text="Loading temporary access manager…" />;
   }
@@ -306,6 +319,15 @@ export default function TemporaryAccessScreen() {
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            tintColor={C.cyan}
+            colors={[C.cyan]}
+            progressBackgroundColor="#050d12"
+          />
+        }
       >
         <BackLink label="Dashboard" onPress={() => router.replace('/admin/dashboard')} />
 
@@ -359,17 +381,17 @@ export default function TemporaryAccessScreen() {
 
           <View style={styles.row}>
             <View style={styles.halfCol}>
-              <HudField
+              <DateTimeField
                 label="Start date"
-                placeholder="YYYY-MM-DD"
+                mode="date"
                 value={startDate}
                 onChangeText={setStartDate}
               />
             </View>
             <View style={styles.halfCol}>
-              <HudField
+              <DateTimeField
                 label="Start time"
-                placeholder="HH:MM"
+                mode="time"
                 value={startTime}
                 onChangeText={setStartTime}
               />
@@ -378,17 +400,17 @@ export default function TemporaryAccessScreen() {
 
           <View style={styles.row}>
             <View style={styles.halfCol}>
-              <HudField
+              <DateTimeField
                 label="Expiry date"
-                placeholder="YYYY-MM-DD"
+                mode="date"
                 value={endDate}
                 onChangeText={setEndDate}
               />
             </View>
             <View style={styles.halfCol}>
-              <HudField
+              <DateTimeField
                 label="Expiry time"
-                placeholder="HH:MM"
+                mode="time"
                 value={endTime}
                 onChangeText={setEndTime}
               />
@@ -540,6 +562,27 @@ export default function TemporaryAccessScreen() {
                 </View>
               )}
 
+              {createdModal && (
+                <View style={styles.shareRow}>
+                  <HudButton
+                    label="COPY"
+                    icon="⧉"
+                    variant="ghost"
+                    compact
+                    style={styles.flex1}
+                    onPress={() => copyCredentials(createdModal)}
+                  />
+                  <HudButton
+                    label="WHATSAPP"
+                    icon="➤"
+                    variant="ghost"
+                    compact
+                    style={[styles.flex1, styles.whatsapp]}
+                    onPress={() => shareCredentialsWhatsApp(createdModal)}
+                  />
+                </View>
+              )}
+
               <HudButton label="DONE" onPress={() => setCreatedModal(null)} />
             </HudPanel>
           </View>
@@ -565,6 +608,15 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+  },
+  shareRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  whatsapp: {
+    borderColor: 'rgba(52,211,153,0.6)',
+    backgroundColor: 'rgba(52,211,153,0.08)',
   },
   presetRow: {
     flexDirection: 'row',

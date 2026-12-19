@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import {
   Badge,
   C,
@@ -35,6 +36,26 @@ export default function TemporaryDashboard() {
   const [session, setSession] = useState<TemporarySession | null>(null);
   const [opening, setOpening] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  // UI: live countdown to access expiry, with automatic logout at zero.
+  const [now, setNow] = useState(Date.now());
+  const expiredHandled = useRef(false);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (!session || expiredHandled.current) return;
+    if (new Date(session.expiresAt).getTime() - now > 0) return;
+    expiredHandled.current = true;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    clearTemporarySession().finally(() => {
+      Alert.alert('Access Ended', 'Your temporary access window has ended.');
+      router.replace('/');
+    });
+  }, [now, session]);
 
   useEffect(() => {
     loadSession();
@@ -115,6 +136,7 @@ export default function TemporaryDashboard() {
         return;
       }
 
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert(
         'Door Command Sent 🔓',
         'The door open command has been created. The door will unlock shortly.',
@@ -145,6 +167,15 @@ export default function TemporaryDashboard() {
     minute: '2-digit',
   });
 
+  const msLeft = Math.max(0, new Date(session.expiresAt).getTime() - now);
+  const hLeft = Math.floor(msLeft / 3600000);
+  const mLeft = Math.floor((msLeft % 3600000) / 60000);
+  const sLeft = Math.floor((msLeft % 60000) / 1000);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const countdownColor = msLeft < 5 * 60000 ? C.red : msLeft < 15 * 60000 ? C.amber : C.green;
+  const countdownWords =
+    hLeft > 0 ? `${hLeft}h ${mLeft}m` : mLeft > 0 ? `${mLeft}m ${sLeft}s` : `${sLeft}s`;
+
   return (
     <LairRoot>
       <ScrollView contentContainerStyle={styles.container}>
@@ -165,6 +196,16 @@ export default function TemporaryDashboard() {
           <StatusLight label="Access status" value="ACTIVE" tone="green" />
           <StatusLight label="Door access" value="ENABLED" tone="cyan" />
         </View>
+
+        <HudPanel title="ACCESS WINDOW" accent={countdownColor}>
+          <Text style={styles.countLabel}>ACCESS ENDS IN</Text>
+          <Text style={[styles.countValue, { color: countdownColor }]}>
+            {hLeft > 99 ? '99+' : two(hLeft)}:{two(mLeft)}:{two(sLeft)}
+          </Text>
+          <Text style={styles.countWords}>
+            {countdownWords} left · you will be logged out automatically
+          </Text>
+        </HudPanel>
 
         <HudPanel title="LOCK CONTROL" style={styles.corePanel}>
           <UnlockCore
@@ -238,6 +279,24 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 16,
     marginTop: -8,
+  },
+  countLabel: {
+    fontFamily: F.displaySemi,
+    fontSize: 10,
+    letterSpacing: 2.5,
+    color: C.mute,
+  },
+  countValue: {
+    fontFamily: F.display,
+    fontSize: 40,
+    letterSpacing: 3,
+    marginTop: 4,
+  },
+  countWords: {
+    fontFamily: F.body,
+    fontSize: 15,
+    color: C.mute,
+    marginTop: 2,
   },
   corePanel: {
     paddingVertical: 22,

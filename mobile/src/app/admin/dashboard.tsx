@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import {
   Badge,
   C,
@@ -133,6 +134,7 @@ export default function AdminDashboard() {
         return;
       }
 
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert(
         'Door Command Sent',
         'The door open command has been created successfully.',
