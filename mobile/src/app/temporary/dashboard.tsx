@@ -1,14 +1,26 @@
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import {
+  Badge,
+  C,
+  Emblem,
+  F,
+  HudButton,
+  HudPanel,
+  LairLoader,
+  LairRoot,
+  LairTitle,
+  StatusLight,
+  UnlockCore,
+} from '../../theme/lair';
+
 
 import {
   clearTemporarySession,
@@ -122,12 +134,7 @@ export default function TemporaryDashboard() {
   }
 
   if (loading || !session) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#0284c7" />
-        <Text style={styles.loadingText}>Checking access permissions...</Text>
-      </View>
-    );
+    return <LairLoader text="Checking access permissions…" />;
   }
 
   const formattedExpiry = new Date(session.expiresAt).toLocaleString(undefined, {
@@ -139,230 +146,138 @@ export default function TemporaryDashboard() {
   });
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.brand}>VAJRAX SMART DOOR</Text>
-        <Text style={styles.title}>Temporary Access</Text>
-        <Text style={styles.userGreeting}>
-          Logged in as:{' '}
-          <Text style={styles.boldWhite}>{session.name || session.accessId}</Text>
-        </Text>
-      </View>
-
-      <View style={styles.statusRow}>
-        <View style={styles.statusBox}>
-          <Text style={styles.statusBoxLabel}>ACCESS STATUS</Text>
-          <Text style={styles.activeText}>ACTIVE</Text>
+    <LairRoot>
+      <ScrollView contentContainerStyle={styles.container}>
+        <View style={styles.topBar}>
+          <Emblem size={44} />
+          <View style={styles.topBarText}>
+            <Text style={styles.topBrand}>VAJRAX</Text>
+            <Text style={styles.topUser}>
+              GUEST · <Text style={styles.topUserName}>{session.name || session.accessId}</Text>
+            </Text>
+          </View>
+          <Badge text="TEMPORARY" tone="amber" />
         </View>
 
-        <View style={styles.statusBox}>
-          <Text style={styles.statusBoxLabel}>DOOR ACCESS</Text>
-          <Text style={styles.authorizedText}>ENABLED</Text>
-        </View>
-      </View>
+        <LairTitle kicker="GUEST DECK" title="MAIN DOOR" />
 
-      <View style={styles.card}>
-        <Text style={styles.cardHeader}>ACCESS DETAILS</Text>
-
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Access ID</Text>
-          <Text style={styles.infoValue}>{session.accessId}</Text>
+        <View style={styles.statusRow}>
+          <StatusLight label="Access status" value="ACTIVE" tone="green" />
+          <StatusLight label="Door access" value="ENABLED" tone="cyan" />
         </View>
 
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Valid Until</Text>
-          <Text style={styles.infoValueHighlight}>{formattedExpiry}</Text>
-        </View>
-      </View>
+        <HudPanel title="LOCK CONTROL" style={styles.corePanel}>
+          <UnlockCore
+            onPress={handleOpenDoor}
+            disabled={opening}
+            loading={opening}
+          />
+        </HudPanel>
 
-      <View style={styles.doorCard}>
-        <Text style={styles.cardHeader}>DOOR CONTROL</Text>
-        <Text style={styles.cardDesc}>
-          Tap to trigger the electronic relay and unlock the door.
-        </Text>
+        <HudPanel title="CLEARANCE DETAILS" accent={C.amber}>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>ACCESS ID</Text>
+            <Text style={styles.infoValue}>{session.accessId}</Text>
+          </View>
 
-        <Pressable
-          style={[styles.openButton, opening && styles.buttonDisabled]}
-          onPress={handleOpenDoor}
-          disabled={opening}
-        >
-          {opening ? (
-            <ActivityIndicator color="#ffffff" />
-          ) : (
-            <Text style={styles.openButtonText}>🔓  OPEN DOOR</Text>
-          )}
-        </Pressable>
+          <View style={[styles.infoRow, styles.infoRowLast]}>
+            <Text style={styles.infoLabel}>VALID UNTIL</Text>
+            <Text style={styles.infoValueHighlight}>{formattedExpiry}</Text>
+          </View>
+        </HudPanel>
 
         <Text style={styles.doorNote}>
-          Every unlock request is authenticated by Supabase and logged with server timestamps.
+          EVERY UNLOCK IS AUTHENTICATED AND LOGGED WITH SERVER TIMESTAMPS
         </Text>
-      </View>
 
-      <Pressable style={styles.logoutButton} onPress={handleLogout}>
-        <Text style={styles.logoutButtonText}>LOGOUT</Text>
-      </Pressable>
-    </ScrollView>
+        <HudButton
+          label="LOGOUT"
+          variant="danger"
+          compact
+          onPress={handleLogout}
+        />
+      </ScrollView>
+    </LairRoot>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0f172a',
-  },
-  loadingText: {
-    marginTop: 14,
-    color: '#94a3b8',
-    fontSize: 14,
-  },
   container: {
     flexGrow: 1,
-    backgroundColor: '#0f172a',
-    padding: 24,
-    paddingTop: 65,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingTop: 58,
+    paddingBottom: 36,
   },
-  header: {
-    marginBottom: 20,
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 26,
   },
-  brand: {
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 3,
-    color: '#38bdf8',
+  topBarText: {
+    flex: 1,
+    marginLeft: 12,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#ffffff',
-    marginTop: 4,
-  },
-  userGreeting: {
+  topBrand: {
+    fontFamily: F.display,
     fontSize: 15,
-    color: '#94a3b8',
-    marginTop: 8,
+    letterSpacing: 3,
+    color: C.text,
   },
-  boldWhite: {
-    color: '#ffffff',
-    fontWeight: '700',
+  topUser: {
+    fontFamily: F.displaySemi,
+    fontSize: 9,
+    letterSpacing: 1.8,
+    color: C.mute,
+    marginTop: 3,
+  },
+  topUserName: {
+    color: C.amber,
   },
   statusRow: {
     flexDirection: 'row',
     gap: 12,
     marginBottom: 16,
+    marginTop: -8,
   },
-  statusBox: {
-    flex: 1,
-    backgroundColor: '#1e293b',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  statusBoxLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748b',
-    letterSpacing: 1,
-    marginBottom: 6,
-  },
-  activeText: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#10b981',
-  },
-  authorizedText: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#38bdf8',
-  },
-  card: {
-    backgroundColor: '#1e293b',
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 16,
-  },
-  doorCard: {
-    backgroundColor: '#1e293b',
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 24,
-  },
-  cardHeader: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#64748b',
-    letterSpacing: 1.5,
-    marginBottom: 14,
-  },
-  cardDesc: {
-    fontSize: 14,
-    color: '#94a3b8',
-    lineHeight: 20,
-    marginBottom: 20,
+  corePanel: {
+    paddingVertical: 22,
   },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 10,
+    alignItems: 'center',
+    paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: C.line,
+  },
+  infoRowLast: {
+    borderBottomWidth: 0,
   },
   infoLabel: {
-    fontSize: 14,
-    color: '#94a3b8',
+    fontFamily: F.displaySemi,
+    fontSize: 10,
+    letterSpacing: 2,
+    color: C.mute,
   },
   infoValue: {
+    fontFamily: F.mono,
     fontSize: 15,
     fontWeight: '700',
-    color: '#ffffff',
+    color: C.text,
   },
   infoValueHighlight: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#f59e0b',
-  },
-  openButton: {
-    backgroundColor: '#0284c7',
-    borderRadius: 14,
-    paddingVertical: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  openButtonText: {
-    color: '#ffffff',
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: 1,
+    fontFamily: F.bodyBold,
+    fontSize: 16,
+    color: C.amber,
   },
   doorNote: {
-    marginTop: 12,
+    fontFamily: F.displaySemi,
+    fontSize: 9,
+    letterSpacing: 1.6,
+    color: C.dim,
     textAlign: 'center',
-    fontSize: 12,
-    color: '#64748b',
-    lineHeight: 18,
-  },
-  logoutButton: {
-    alignItems: 'center',
-    paddingVertical: 14,
-    backgroundColor: '#1e293b',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#dc2626',
-  },
-  logoutButtonText: {
-    color: '#ef4444',
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 1,
+    lineHeight: 15,
+    marginBottom: 14,
+    marginTop: -2,
   },
 });

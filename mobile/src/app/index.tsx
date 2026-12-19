@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+
+import { C, F, Kicker, LairLoader, LairRoot, LairTitle } from '../theme/lair';
+
 
 import { getAdminSession, getTemporarySession } from '../lib/session';
 
@@ -46,181 +48,157 @@ export default function IndexScreen() {
   }
 
   if (checking) {
-    return (
-      <View style={styles.loadingContainer}>
-        <Text style={styles.title}>VAJRAX SMART DOOR</Text>
-        <ActivityIndicator size="large" color="#0284c7" style={styles.loader} />
-        <Text style={styles.loadingSubtitle}>Checking secure session...</Text>
-      </View>
-    );
+    return <LairLoader text="Verifying secure session…" />;
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.brand}>VAJRAX</Text>
-        <Text style={styles.title}>SMART DOOR</Text>
-        <Text style={styles.subtitle}>
-          Secure Laboratory Remote Access
-        </Text>
+    <LairRoot>
+      <View style={styles.container}>
+        <LairTitle
+          center
+          emblem={112}
+          kicker="COMMAND CENTER"
+          title="VAJRAX"
+          subtitle="Secure laboratory access system"
+        />
+
+        <View style={styles.options}>
+          <Kicker color={C.mute}>SELECT ACCESS CLEARANCE</Kicker>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.option,
+              styles.optionPrimary,
+              pressed && styles.optionPressed,
+            ]}
+            onPress={() => router.push('/admin/login')}
+          >
+            <View style={[styles.optionIcon, { borderColor: C.cyan }]}>
+              <Text style={[styles.optionGlyph, { color: C.cyan }]}>◆</Text>
+            </View>
+            <View style={styles.optionContent}>
+              <Text style={styles.optionTitle}>ADMIN</Text>
+              <Text style={styles.optionDesc}>
+                Full door control & credential management
+              </Text>
+            </View>
+            <Text style={styles.optionArrow}>›</Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.option,
+              pressed && styles.optionPressed,
+            ]}
+            onPress={() => router.push('/temporary/login')}
+          >
+            <View style={[styles.optionIcon, { borderColor: C.amber }]}>
+              <Text style={[styles.optionGlyph, { color: C.amber }]}>◷</Text>
+            </View>
+            <View style={styles.optionContent}>
+              <Text style={styles.optionTitle}>TEMPORARY</Text>
+              <Text style={styles.optionDesc}>
+                Time-limited guest access with ID & passcode
+              </Text>
+            </View>
+            <Text style={styles.optionArrow}>›</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.footer}>
+          <View style={styles.footerDot} />
+          <Text style={styles.footerText}>
+            SMART DOOR V2 · ENCRYPTED LINK
+          </Text>
+        </View>
       </View>
-
-      <View style={styles.selectionCard}>
-        <Text style={styles.sectionHeading}>SELECT ACCESS TYPE</Text>
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.optionButton,
-            styles.adminOption,
-            pressed && styles.buttonPressed,
-          ]}
-          onPress={() => router.push('/admin/login')}
-        >
-          <View style={styles.iconCircle}>
-            <Text style={styles.iconText}>🛡️</Text>
-          </View>
-          <View style={styles.optionContent}>
-            <Text style={styles.optionTitle}>Admin Login</Text>
-            <Text style={styles.optionDesc}>
-              Full administrative door control & credentials management
-            </Text>
-          </View>
-        </Pressable>
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.optionButton,
-            styles.tempOption,
-            pressed && styles.buttonPressed,
-          ]}
-          onPress={() => router.push('/temporary/login')}
-        >
-          <View style={styles.iconCircle}>
-            <Text style={styles.iconText}>⏱️</Text>
-          </View>
-          <View style={styles.optionContent}>
-            <Text style={styles.optionTitle}>Temporary Access</Text>
-            <Text style={styles.optionDesc}>
-              Time-limited guest access with temporary ID and passcode
-            </Text>
-          </View>
-        </Pressable>
-      </View>
-
-      <Text style={styles.footerText}>
-        VAJRAX Smart Door v2 • Hardware Encrypted
-      </Text>
-    </View>
+    </LairRoot>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0f172a',
-    padding: 24,
-  },
   container: {
     flex: 1,
-    backgroundColor: '#0f172a',
     paddingHorizontal: 24,
+    paddingTop: 84,
+    paddingBottom: 36,
     justifyContent: 'space-between',
-    paddingTop: 80,
-    paddingBottom: 40,
   },
-  header: {
-    alignItems: 'center',
+  options: {
+    gap: 14,
   },
-  brand: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 4,
-    color: '#38bdf8',
-    marginBottom: 4,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '900',
-    color: '#ffffff',
-    textAlign: 'center',
-    letterSpacing: 1,
-  },
-  subtitle: {
-    marginTop: 10,
-    fontSize: 15,
-    color: '#94a3b8',
-    textAlign: 'center',
-  },
-  loader: {
-    marginTop: 24,
-  },
-  loadingSubtitle: {
-    marginTop: 14,
-    fontSize: 15,
-    color: '#94a3b8',
-  },
-  selectionCard: {
-    width: '100%',
-    gap: 16,
-  },
-  sectionHeading: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#64748b',
-    letterSpacing: 1.5,
-    marginBottom: 4,
-    textAlign: 'center',
-  },
-  optionButton: {
+  option: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1e293b',
-    padding: 20,
-    borderRadius: 18,
+    backgroundColor: C.panel,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: C.line,
+    borderRadius: 4,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
   },
-  adminOption: {
-    borderColor: '#0284c7',
+  optionPrimary: {
+    borderColor: C.lineStrong,
+    shadowColor: C.cyan,
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
   },
-  tempOption: {
-    borderColor: '#475569',
-  },
-  buttonPressed: {
-    opacity: 0.8,
+  optionPressed: {
+    opacity: 0.85,
     transform: [{ scale: 0.99 }],
   },
-  iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#0f172a',
+  optionIcon: {
+    width: 46,
+    height: 46,
+    borderWidth: 1,
+    borderRadius: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 16,
+    marginRight: 14,
+    backgroundColor: C.panelDeep,
   },
-  iconText: {
-    fontSize: 22,
+  optionGlyph: {
+    fontSize: 20,
   },
   optionContent: {
     flex: 1,
   },
   optionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#ffffff',
+    fontFamily: F.display,
+    fontSize: 16,
+    letterSpacing: 2.5,
+    color: C.text,
   },
   optionDesc: {
-    fontSize: 13,
-    color: '#94a3b8',
-    marginTop: 4,
-    lineHeight: 18,
+    fontFamily: F.body,
+    fontSize: 15,
+    color: C.mute,
+    marginTop: 3,
+    lineHeight: 19,
+  },
+  optionArrow: {
+    fontFamily: F.display,
+    fontSize: 24,
+    color: C.cyan,
+    marginLeft: 8,
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: C.green,
+    marginRight: 8,
   },
   footerText: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: '#64748b',
+    fontFamily: F.displaySemi,
+    fontSize: 9,
+    letterSpacing: 2,
+    color: C.dim,
   },
 });

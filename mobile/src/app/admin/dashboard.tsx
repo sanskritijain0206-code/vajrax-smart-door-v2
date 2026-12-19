@@ -1,13 +1,26 @@
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
-  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import {
+  Badge,
+  C,
+  Emblem,
+  F,
+  HudButton,
+  HudPanel,
+  LairLoader,
+  LairRoot,
+  LairTitle,
+  StatusLight,
+  UnlockCore,
+} from '../../theme/lair';
+
 
 import { clearAdminSession, getAdminSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
@@ -150,200 +163,115 @@ export default function AdminDashboard() {
   }
 
   if (checkingSession) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" />
-        <Text style={styles.loadingText}>
-          Checking session...
-        </Text>
-      </View>
-    );
+    return <LairLoader text="Checking session…" />;
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>
-        VAJRAX SMART DOOR
-      </Text>
+    <LairRoot>
+      <ScrollView contentContainerStyle={styles.container}>
+        <View style={styles.topBar}>
+          <Emblem size={44} />
+          <View style={styles.topBarText}>
+            <Text style={styles.topBrand}>VAJRAX</Text>
+            <Text style={styles.topUser}>
+              OPERATOR · <Text style={styles.topUserId}>{adminId}</Text>
+            </Text>
+          </View>
+          <Badge text="ADMIN" tone="cyan" />
+        </View>
 
-      <Text style={styles.subtitle}>
-        Admin Dashboard
-      </Text>
+        <LairTitle kicker="CONTROL DECK" title="MAIN DOOR" />
 
-      <Text style={styles.adminText}>
-        Logged in as: {adminId}
-      </Text>
+        <View style={styles.statusRow}>
+          <StatusLight label="Door link" value="ONLINE" tone="green" />
+          <StatusLight label="Remote access" value="ENABLED" tone="cyan" />
+        </View>
 
-      <View style={styles.statusCard}>
-        <Text style={styles.cardTitle}>
-          Door Status
-        </Text>
+        <HudPanel title="LOCK CONTROL" style={styles.corePanel}>
+          <UnlockCore
+            onPress={openDoor}
+            disabled={opening}
+            loading={opening}
+          />
+        </HudPanel>
 
-        <Text style={styles.statusOnline}>
-          ONLINE
-        </Text>
-      </View>
+        <HudPanel title="SYSTEMS">
+          <HudButton
+            label="TEMPORARY ACCESS"
+            icon="◷"
+            variant="ghost"
+            onPress={() =>
+              router.push('/admin/temporary-access')
+            }
+          />
+          <HudButton
+            label="ACTIVITY LOG"
+            icon="≡"
+            variant="ghost"
+            style={styles.gap}
+            onPress={() =>
+              router.push('/admin/activity')
+            }
+          />
+        </HudPanel>
 
-      <View style={styles.statusCard}>
-        <Text style={styles.cardTitle}>
-          Remote Access
-        </Text>
-
-        <Text style={styles.statusEnabled}>
-          ENABLED
-        </Text>
-      </View>
-
-      <Pressable
-        style={[
-          styles.openButton,
-          opening && styles.openButtonDisabled,
-        ]}
-        onPress={openDoor}
-        disabled={opening}
-      >
-        {opening ? (
-          <ActivityIndicator color="#ffffff" />
-        ) : (
-          <Text style={styles.openButtonText}>
-            OPEN DOOR
-          </Text>
-        )}
-      </Pressable>
-
-      <Pressable
-        style={styles.secondaryButton}
-        onPress={() =>
-          router.push('/admin/temporary-access')
-        }
-      >
-        <Text style={styles.secondaryButtonText}>
-          TEMPORARY ACCESS
-        </Text>
-      </Pressable>
-
-      <Pressable
-        style={styles.secondaryButton}
-        onPress={() =>
-          router.push('/admin/activity')
-        }
-      >
-        <Text style={styles.secondaryButtonText}>
-          ACTIVITY
-        </Text>
-      </Pressable>
-
-      <Pressable
-        style={styles.logoutButton}
-        onPress={logout}
-      >
-        <Text style={styles.logoutButtonText}>
-          LOGOUT
-        </Text>
-      </Pressable>
-    </View>
+        <HudButton
+          label="LOGOUT"
+          variant="danger"
+          compact
+          onPress={logout}
+          style={styles.logout}
+        />
+      </ScrollView>
+    </LairRoot>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 58,
+    paddingBottom: 36,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 26,
+  },
+  topBarText: {
     flex: 1,
-    padding: 24,
-    justifyContent: 'center',
+    marginLeft: 12,
   },
-
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  loadingText: {
-    marginTop: 12,
-    fontSize: 16,
-  },
-
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-
-  subtitle: {
-    marginTop: 8,
-    fontSize: 18,
-    textAlign: 'center',
-  },
-
-  adminText: {
-    marginTop: 12,
-    textAlign: 'center',
-    fontSize: 14,
-  },
-
-  statusCard: {
-    marginTop: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderRadius: 12,
-  },
-
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-
-  statusOnline: {
-    marginTop: 6,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-
-  statusEnabled: {
-    marginTop: 6,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-
-  openButton: {
-    marginTop: 24,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    backgroundColor: '#111111',
-  },
-
-  openButtonDisabled: {
-    opacity: 0.6,
-  },
-
-  openButtonText: {
-    color: '#ffffff',
-    fontSize: 17,
-    fontWeight: '800',
-  },
-
-  secondaryButton: {
-    marginTop: 12,
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-
-  secondaryButtonText: {
+  topBrand: {
+    fontFamily: F.display,
     fontSize: 15,
-    fontWeight: '700',
+    letterSpacing: 3,
+    color: C.text,
   },
-
-  logoutButton: {
-    marginTop: 20,
-    paddingVertical: 12,
-    alignItems: 'center',
+  topUser: {
+    fontFamily: F.displaySemi,
+    fontSize: 9,
+    letterSpacing: 1.8,
+    color: C.mute,
+    marginTop: 3,
   },
-
-  logoutButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
+  topUserId: {
+    color: C.cyan,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+    marginTop: -8,
+  },
+  corePanel: {
+    paddingVertical: 22,
+  },
+  gap: {
+    marginTop: 10,
+  },
+  logout: {
+    marginTop: 4,
   },
 });

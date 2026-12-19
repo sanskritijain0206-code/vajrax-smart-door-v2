@@ -1,17 +1,29 @@
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import {
+  BackLink,
+  Badge,
+  C,
+  F,
+  FieldLabel,
+  HudButton,
+  HudField,
+  HudPanel,
+  Kicker,
+  LairLoader,
+  LairRoot,
+  LairTitle,
+} from '../../theme/lair';
+
 
 import { getAdminSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
@@ -286,350 +298,263 @@ export default function TemporaryAccessScreen() {
   }
 
   if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#0284c7" />
-        <Text style={styles.loadingText}>Loading temporary access manager...</Text>
-      </View>
-    );
+    return <LairLoader text="Loading temporary access manager…" />;
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Pressable
-        style={styles.backButton}
-        onPress={() => router.replace('/admin/dashboard')}
+    <LairRoot>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.backButtonText}>← Dashboard</Text>
-      </Pressable>
+        <BackLink label="Dashboard" onPress={() => router.replace('/admin/dashboard')} />
 
-      <Text style={styles.brand}>VAJRAX</Text>
-      <Text style={styles.title}>Temporary Access</Text>
-      <Text style={styles.subtitle}>
-        Issue and manage time-limited door access credentials
-      </Text>
-
-      {/* CREATE FORM */}
-      <View style={styles.formCard}>
-        <Text style={styles.cardHeading}>CREATE TEMPORARY ACCESS</Text>
-
-        <Text style={styles.label}>Guest Name / Description</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="e.g. Dr. Ramanujan (Guest)"
-          placeholderTextColor="#64748b"
-          value={name}
-          onChangeText={setName}
+        <LairTitle
+          kicker="CLEARANCE OFFICE"
+          title="TEMPORARY ACCESS"
+          subtitle="Issue and manage time-limited door credentials"
         />
 
-        <Text style={styles.label}>Access ID (Unique)</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="e.g. TEMP1024"
-          placeholderTextColor="#64748b"
-          value={accessId}
-          onChangeText={setAccessId}
-          autoCapitalize="characters"
-        />
+        {/* CREATE FORM */}
+        <HudPanel title="ISSUE NEW CLEARANCE">
+          <HudField
+            label="Guest name / description"
+            placeholder="E.G. DR. RAMANUJAN (GUEST)"
+            value={name}
+            onChangeText={setName}
+          />
 
-        <Text style={styles.label}>Passcode</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter passcode (min 4 chars)"
-          placeholderTextColor="#64748b"
-          value={passcode}
-          onChangeText={setPasscode}
-          secureTextEntry
-        />
+          <HudField
+            label="Access ID (unique)"
+            placeholder="E.G. TEMP1024"
+            value={accessId}
+            onChangeText={setAccessId}
+            autoCapitalize="characters"
+          />
 
-        {/* Quick Presets */}
-        <Text style={styles.label}>Quick Duration Presets</Text>
-        <View style={styles.presetRow}>
-          <Pressable style={styles.presetBtn} onPress={() => applyPresetHours(1)}>
-            <Text style={styles.presetText}>+1 Hour</Text>
-          </Pressable>
-          <Pressable style={styles.presetBtn} onPress={() => applyPresetHours(4)}>
-            <Text style={styles.presetText}>+4 Hours</Text>
-          </Pressable>
-          <Pressable style={styles.presetBtn} onPress={() => applyPresetHours(24)}>
-            <Text style={styles.presetText}>+24 Hours</Text>
-          </Pressable>
-          <Pressable style={styles.presetBtn} onPress={() => applyPresetHours(168)}>
-            <Text style={styles.presetText}>+7 Days</Text>
-          </Pressable>
-        </View>
+          <HudField
+            label="Passcode"
+            placeholder="MIN 4 CHARACTERS"
+            value={passcode}
+            onChangeText={setPasscode}
+            secureTextEntry
+          />
 
-        <View style={styles.row}>
-          <View style={styles.halfCol}>
-            <Text style={styles.label}>Start Date</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor="#64748b"
-              value={startDate}
-              onChangeText={setStartDate}
-            />
-          </View>
-          <View style={styles.halfCol}>
-            <Text style={styles.label}>Start Time</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="HH:MM"
-              placeholderTextColor="#64748b"
-              value={startTime}
-              onChangeText={setStartTime}
-            />
-          </View>
-        </View>
-
-        <View style={styles.row}>
-          <View style={styles.halfCol}>
-            <Text style={styles.label}>Expiry Date</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor="#64748b"
-              value={endDate}
-              onChangeText={setEndDate}
-            />
-          </View>
-          <View style={styles.halfCol}>
-            <Text style={styles.label}>Expiry Time</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="HH:MM"
-              placeholderTextColor="#64748b"
-              value={endTime}
-              onChangeText={setEndTime}
-            />
-          </View>
-        </View>
-
-        <Pressable
-          style={[styles.createButton, creating && styles.buttonDisabled]}
-          onPress={handleCreate}
-          disabled={creating}
-        >
-          {creating ? (
-            <ActivityIndicator color="#ffffff" />
-          ) : (
-            <Text style={styles.createButtonText}>CREATE ACCESS</Text>
-          )}
-        </Pressable>
-      </View>
-
-      {/* EXISTING USERS LIST */}
-      <View style={styles.listSection}>
-        <Text style={styles.sectionHeading}>EXISTING TEMPORARY USERS</Text>
-
-        {users.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>No temporary users created yet.</Text>
-          </View>
-        ) : (
-          users.map((u) => {
-            const startStr = new Date(u.start_time).toLocaleString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            });
-            const endStr = new Date(u.end_time).toLocaleString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            });
-
-            const isExpired = u.status === 'EXPIRED';
-            const isRevoked = u.status === 'REVOKED';
-            const isDisabled = u.status === 'DISABLED';
-            const isActive = u.status === 'ACTIVE';
-
-            return (
-              <View style={styles.userCard} key={u.id}>
-                <View style={styles.userCardHeader}>
-                  <View>
-                    <Text style={styles.userName}>{u.name || 'Unnamed Guest'}</Text>
-                    <Text style={styles.userAccessId}>ID: {u.access_id}</Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.statusBadge,
-                      isActive && styles.badgeActive,
-                      u.status === 'PENDING' && styles.badgePending,
-                      isExpired && styles.badgeExpired,
-                      (isRevoked || isDisabled) && styles.badgeRevoked,
-                    ]}
-                  >
-                    <Text style={styles.statusBadgeText}>{u.status}</Text>
-                  </View>
-                </View>
-
-                <View style={styles.userTimeInfo}>
-                  <Text style={styles.userTimeText}>Start: {startStr}</Text>
-                  <Text style={styles.userTimeText}>Expires: {endStr}</Text>
-                </View>
-
-                {!isRevoked && !isExpired && (
-                  <View style={styles.actionRow}>
-                    {!isDisabled && (
-                      <Pressable
-                        style={styles.disableBtn}
-                        onPress={() => handleDisable(u.id, u.access_id)}
-                      >
-                        <Text style={styles.disableBtnText}>DISABLE</Text>
-                      </Pressable>
-                    )}
-                    <Pressable
-                      style={styles.revokeBtn}
-                      onPress={() => handleRevoke(u.id, u.access_id)}
-                    >
-                      <Text style={styles.revokeBtnText}>REVOKE</Text>
-                    </Pressable>
-                  </View>
-                )}
-              </View>
-            );
-          })
-        )}
-      </View>
-
-      {/* CREDENTIALS SUCCESS MODAL */}
-      <Modal
-        visible={!!createdModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setCreatedModal(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalSuccessIcon}>✅</Text>
-            <Text style={styles.modalTitle}>Temporary Access Created</Text>
-            <Text style={styles.modalSubtitle}>
-              Please share these credentials with the guest. The passcode will not be shown again.
-            </Text>
-
-            {createdModal && (
-              <View style={styles.credBox}>
-                <View style={styles.credRow}>
-                  <Text style={styles.credLabel}>Name:</Text>
-                  <Text style={styles.credVal}>{createdModal.name}</Text>
-                </View>
-                <View style={styles.credRow}>
-                  <Text style={styles.credLabel}>Access ID:</Text>
-                  <Text style={styles.credValHighlight}>{createdModal.access_id}</Text>
-                </View>
-                <View style={styles.credRow}>
-                  <Text style={styles.credLabel}>Passcode:</Text>
-                  <Text style={styles.credValHighlight}>{createdModal.passcode}</Text>
-                </View>
-                <View style={styles.credRow}>
-                  <Text style={styles.credLabel}>Valid from:</Text>
-                  <Text style={styles.credVal}>{createdModal.start_time}</Text>
-                </View>
-                <View style={styles.credRow}>
-                  <Text style={styles.credLabel}>Valid until:</Text>
-                  <Text style={styles.credVal}>{createdModal.end_time}</Text>
-                </View>
-              </View>
-            )}
-
-            <Pressable
-              style={styles.modalCloseBtn}
-              onPress={() => setCreatedModal(null)}
-            >
-              <Text style={styles.modalCloseText}>Done</Text>
+          {/* Quick Presets */}
+          <FieldLabel>Quick duration</FieldLabel>
+          <View style={styles.presetRow}>
+            <Pressable style={({ pressed }) => [styles.presetBtn, pressed && styles.presetPressed]} onPress={() => applyPresetHours(1)}>
+              <Text style={styles.presetText}>+1H</Text>
+            </Pressable>
+            <Pressable style={({ pressed }) => [styles.presetBtn, pressed && styles.presetPressed]} onPress={() => applyPresetHours(4)}>
+              <Text style={styles.presetText}>+4H</Text>
+            </Pressable>
+            <Pressable style={({ pressed }) => [styles.presetBtn, pressed && styles.presetPressed]} onPress={() => applyPresetHours(24)}>
+              <Text style={styles.presetText}>+24H</Text>
+            </Pressable>
+            <Pressable style={({ pressed }) => [styles.presetBtn, pressed && styles.presetPressed]} onPress={() => applyPresetHours(168)}>
+              <Text style={styles.presetText}>+7D</Text>
             </Pressable>
           </View>
+
+          <View style={styles.row}>
+            <View style={styles.halfCol}>
+              <HudField
+                label="Start date"
+                placeholder="YYYY-MM-DD"
+                value={startDate}
+                onChangeText={setStartDate}
+              />
+            </View>
+            <View style={styles.halfCol}>
+              <HudField
+                label="Start time"
+                placeholder="HH:MM"
+                value={startTime}
+                onChangeText={setStartTime}
+              />
+            </View>
+          </View>
+
+          <View style={styles.row}>
+            <View style={styles.halfCol}>
+              <HudField
+                label="Expiry date"
+                placeholder="YYYY-MM-DD"
+                value={endDate}
+                onChangeText={setEndDate}
+              />
+            </View>
+            <View style={styles.halfCol}>
+              <HudField
+                label="Expiry time"
+                placeholder="HH:MM"
+                value={endTime}
+                onChangeText={setEndTime}
+              />
+            </View>
+          </View>
+
+          <HudButton
+            label="ISSUE CLEARANCE"
+            onPress={handleCreate}
+            disabled={creating}
+            loading={creating}
+            style={styles.createButton}
+          />
+        </HudPanel>
+
+        {/* EXISTING USERS LIST */}
+        <Kicker color={C.mute}>ACTIVE FILES</Kicker>
+        <View style={styles.listSection}>
+          {users.length === 0 ? (
+            <HudPanel>
+              <Text style={styles.emptyText}>NO TEMPORARY USERS CREATED YET</Text>
+            </HudPanel>
+          ) : (
+            users.map((u) => {
+              const startStr = new Date(u.start_time).toLocaleString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              });
+              const endStr = new Date(u.end_time).toLocaleString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              });
+
+              const isExpired = u.status === 'EXPIRED';
+              const isRevoked = u.status === 'REVOKED';
+              const isDisabled = u.status === 'DISABLED';
+              const isActive = u.status === 'ACTIVE';
+
+              return (
+                <HudPanel
+                  key={u.id}
+                  accent={
+                    isActive
+                      ? C.green
+                      : u.status === 'PENDING'
+                        ? C.amber
+                        : isRevoked || isDisabled
+                          ? C.red
+                          : C.dim
+                  }
+                >
+                  <View style={styles.userCardHeader}>
+                    <View style={styles.userInfo}>
+                      <Text style={styles.userName}>{u.name || 'Unnamed Guest'}</Text>
+                      <Text style={styles.userAccessId}>ID: {u.access_id}</Text>
+                    </View>
+
+                    <Badge
+                      text={u.status}
+                      tone={
+                        isActive
+                          ? 'green'
+                          : u.status === 'PENDING'
+                            ? 'amber'
+                            : isRevoked || isDisabled
+                              ? 'red'
+                              : 'dim'
+                      }
+                    />
+                  </View>
+
+                  <View style={styles.userTimeInfo}>
+                    <View style={styles.timeCol}>
+                      <Text style={styles.timeLabel}>START</Text>
+                      <Text style={styles.userTimeText}>{startStr}</Text>
+                    </View>
+                    <View style={styles.timeCol}>
+                      <Text style={styles.timeLabel}>EXPIRES</Text>
+                      <Text style={styles.userTimeText}>{endStr}</Text>
+                    </View>
+                  </View>
+
+                  {!isRevoked && !isExpired && (
+                    <View style={styles.actionRow}>
+                      {!isDisabled && (
+                        <HudButton
+                          label="DISABLE"
+                          variant="warn"
+                          compact
+                          style={styles.flex1}
+                          onPress={() => handleDisable(u.id, u.access_id)}
+                        />
+                      )}
+                      <HudButton
+                        label="REVOKE"
+                        variant="danger"
+                        compact
+                        style={styles.flex1}
+                        onPress={() => handleRevoke(u.id, u.access_id)}
+                      />
+                    </View>
+                  )}
+                </HudPanel>
+              );
+            })
+          )}
         </View>
-      </Modal>
-    </ScrollView>
+
+        {/* CREDENTIALS SUCCESS MODAL */}
+        <Modal
+          visible={!!createdModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setCreatedModal(null)}
+        >
+          <View style={styles.modalOverlay}>
+            <HudPanel title="CLEARANCE ISSUED" accent={C.green} style={styles.modalCard}>
+              <Text style={styles.modalTitle}>ACCESS GRANTED</Text>
+              <Text style={styles.modalSubtitle}>
+                Share these credentials with the guest. The passcode will not be shown again.
+              </Text>
+
+              {createdModal && (
+                <View style={styles.credBox}>
+                  <View style={styles.credRow}>
+                    <Text style={styles.credLabel}>NAME</Text>
+                    <Text style={styles.credVal}>{createdModal.name}</Text>
+                  </View>
+                  <View style={styles.credRow}>
+                    <Text style={styles.credLabel}>ACCESS ID</Text>
+                    <Text style={styles.credValHighlight}>{createdModal.access_id}</Text>
+                  </View>
+                  <View style={styles.credRow}>
+                    <Text style={styles.credLabel}>PASSCODE</Text>
+                    <Text style={styles.credValHighlight}>{createdModal.passcode}</Text>
+                  </View>
+                  <View style={styles.credRow}>
+                    <Text style={styles.credLabel}>VALID FROM</Text>
+                    <Text style={styles.credVal}>{createdModal.start_time}</Text>
+                  </View>
+                  <View style={[styles.credRow, styles.credRowLast]}>
+                    <Text style={styles.credLabel}>VALID UNTIL</Text>
+                    <Text style={styles.credVal}>{createdModal.end_time}</Text>
+                  </View>
+                </View>
+              )}
+
+              <HudButton label="DONE" onPress={() => setCreatedModal(null)} />
+            </HudPanel>
+          </View>
+        </Modal>
+      </ScrollView>
+    </LairRoot>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0f172a',
-  },
-  loadingText: {
-    marginTop: 14,
-    color: '#94a3b8',
-    fontSize: 14,
-  },
   container: {
     flexGrow: 1,
-    backgroundColor: '#0f172a',
     paddingHorizontal: 20,
-    paddingTop: 55,
-    paddingBottom: 40,
-  },
-  backButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: '#1e293b',
-    borderRadius: 8,
-    marginBottom: 16,
-  },
-  backButtonText: {
-    color: '#94a3b8',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  brand: {
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 3,
-    color: '#38bdf8',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#ffffff',
-    marginTop: 2,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#94a3b8',
-    marginTop: 4,
-    marginBottom: 20,
-  },
-  formCard: {
-    backgroundColor: '#1e293b',
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 24,
-  },
-  cardHeading: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#38bdf8',
-    letterSpacing: 1.5,
-    marginBottom: 16,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#cbd5e1',
-    marginTop: 12,
-    marginBottom: 6,
-  },
-  input: {
-    height: 48,
-    backgroundColor: '#0f172a',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    fontSize: 15,
-    color: '#ffffff',
+    paddingTop: 56,
+    paddingBottom: 36,
   },
   row: {
     flexDirection: 'row',
@@ -638,228 +563,152 @@ const styles = StyleSheet.create({
   halfCol: {
     flex: 1,
   },
+  flex1: {
+    flex: 1,
+  },
   presetRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 6,
   },
   presetBtn: {
     flex: 1,
-    backgroundColor: '#0f172a',
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingVertical: 10,
+    borderRadius: 3,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: C.line,
+    backgroundColor: 'rgba(34,211,238,0.06)',
+  },
+  presetPressed: {
+    backgroundColor: 'rgba(34,211,238,0.2)',
   },
   presetText: {
-    color: '#38bdf8',
+    fontFamily: F.display,
     fontSize: 11,
-    fontWeight: '700',
+    letterSpacing: 1.5,
+    color: C.cyan,
   },
   createButton: {
-    height: 50,
-    backgroundColor: '#0284c7',
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginTop: 22,
   },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  createButtonText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
   listSection: {
-    marginBottom: 20,
-  },
-  sectionHeading: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#64748b',
-    letterSpacing: 1.5,
+    marginTop: 4,
     marginBottom: 12,
-  },
-  emptyCard: {
-    backgroundColor: '#1e293b',
-    padding: 20,
-    borderRadius: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#334155',
   },
   emptyText: {
-    color: '#64748b',
-    fontSize: 14,
-  },
-  userCard: {
-    backgroundColor: '#1e293b',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 12,
+    fontFamily: F.displaySemi,
+    fontSize: 10,
+    letterSpacing: 2,
+    color: C.dim,
+    textAlign: 'center',
   },
   userCardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 10,
+  },
+  userInfo: {
+    flex: 1,
+    marginRight: 10,
   },
   userName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#ffffff',
+    fontFamily: F.bodyBold,
+    fontSize: 18,
+    color: C.text,
   },
   userAccessId: {
-    fontSize: 13,
-    color: '#94a3b8',
+    fontFamily: F.mono,
+    fontSize: 12,
+    color: C.mute,
     marginTop: 2,
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: '#334155',
-  },
-  badgeActive: {
-    backgroundColor: '#065f46',
-  },
-  badgePending: {
-    backgroundColor: '#854d0e',
-  },
-  badgeExpired: {
-    backgroundColor: '#374151',
-  },
-  badgeRevoked: {
-    backgroundColor: '#7f1d1d',
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: 0.5,
   },
   userTimeInfo: {
-    paddingVertical: 8,
+    flexDirection: 'row',
+    marginTop: 12,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#334155',
-    gap: 4,
-    marginVertical: 6,
+    borderTopColor: C.line,
+  },
+  timeCol: {
+    flex: 1,
+  },
+  timeLabel: {
+    fontFamily: F.displaySemi,
+    fontSize: 9,
+    letterSpacing: 1.8,
+    color: C.dim,
   },
   userTimeText: {
-    fontSize: 12,
-    color: '#94a3b8',
+    fontFamily: F.bodySemi,
+    fontSize: 15,
+    color: C.text,
+    marginTop: 3,
   },
   actionRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 8,
-  },
-  disableBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    backgroundColor: '#334155',
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  disableBtnText: {
-    color: '#f59e0b',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  revokeBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    backgroundColor: '#450a0a',
-    borderRadius: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#dc2626',
-  },
-  revokeBtnText: {
-    color: '#f87171',
-    fontSize: 12,
-    fontWeight: '700',
+    marginTop: 14,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
+    backgroundColor: 'rgba(1,4,6,0.88)',
     justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
+    padding: 22,
   },
   modalCard: {
-    backgroundColor: '#1e293b',
-    borderRadius: 20,
-    padding: 24,
-    width: '100%',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#38bdf8',
-  },
-  modalSuccessIcon: {
-    fontSize: 40,
-    marginBottom: 8,
+    backgroundColor: '#050d12',
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#ffffff',
-    textAlign: 'center',
+    fontFamily: F.display,
+    fontSize: 22,
+    letterSpacing: 2,
+    color: C.green,
   },
   modalSubtitle: {
-    fontSize: 13,
-    color: '#94a3b8',
-    textAlign: 'center',
+    fontFamily: F.body,
+    fontSize: 15,
+    color: C.mute,
     marginTop: 6,
     marginBottom: 16,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   credBox: {
-    backgroundColor: '#0f172a',
-    borderRadius: 12,
-    padding: 16,
-    width: '100%',
-    gap: 8,
+    backgroundColor: C.panelDeep,
     borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 20,
+    borderColor: C.line,
+    borderRadius: 3,
+    paddingHorizontal: 14,
+    marginBottom: 18,
   },
   credRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
+    gap: 12,
+  },
+  credRowLast: {
+    borderBottomWidth: 0,
   },
   credLabel: {
-    fontSize: 13,
-    color: '#94a3b8',
+    fontFamily: F.displaySemi,
+    fontSize: 9,
+    letterSpacing: 1.8,
+    color: C.mute,
   },
   credVal: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#ffffff',
+    flexShrink: 1,
+    textAlign: 'right',
+    fontFamily: F.bodySemi,
+    fontSize: 15,
+    color: C.text,
   },
   credValHighlight: {
-    fontSize: 14,
+    fontFamily: F.mono,
+    fontSize: 16,
     fontWeight: '800',
-    color: '#38bdf8',
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-  },
-  modalCloseBtn: {
-    backgroundColor: '#0284c7',
-    paddingVertical: 12,
-    paddingHorizontal: 36,
-    borderRadius: 10,
-  },
-  modalCloseText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '700',
+    color: C.cyan,
   },
 });
