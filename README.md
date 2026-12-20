@@ -61,7 +61,8 @@ A React Native app talks to Supabase Edge Functions. An ESP8266 board at the doo
 
 ```
 mobile/              Expo app (screens in src/app, theme in src/theme)
-supabase/functions/  Edge Functions: door-poll, door-ack, request-door-open
+supabase/functions/  Edge Functions: admin-login, temporary-login, temporary-access-manage,
+                     request-door-open, door-poll, door-ack
 firmware/door/       ESP8266 door controller (relay + Supabase polling)
 firmware/table1/     ESP8266 table node (button over ESP-NOW)
 ```
