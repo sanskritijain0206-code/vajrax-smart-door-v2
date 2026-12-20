@@ -1,14 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import {
+  Badge,
+  C,
+  Emblem,
+  F,
+  HudButton,
+  HudPanel,
+  LairLoader,
+  LairRoot,
+  LairTitle,
+  StatusLight,
+  UnlockCore,
+} from '../../theme/lair';
+
 
 import {
   clearTemporarySession,
@@ -16,6 +29,7 @@ import {
   TemporarySession,
 } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
+import { lastSeenText, useDoorStatus } from '../../lib/useDoorStatus';
 
 const DOOR_ID = '2ee86422-92d3-4354-82a5-183c0551d68b';
 
@@ -23,6 +37,33 @@ export default function TemporaryDashboard() {
   const [session, setSession] = useState<TemporarySession | null>(null);
   const [opening, setOpening] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  // Live door health + unlock confirmation (read-only door_status RPC)
+  const getToken = useCallback(
+    async () => (await getTemporarySession())?.sessionToken ?? null,
+    [],
+  );
+  const { health, phase, trackCommand } = useDoorStatus(getToken, DOOR_ID);
+
+  // UI: live countdown to access expiry, with automatic logout at zero.
+  const [now, setNow] = useState(Date.now());
+  const expiredHandled = useRef(false);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (!session || expiredHandled.current) return;
+    if (new Date(session.expiresAt).getTime() - now > 0) return;
+    expiredHandled.current = true;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    clearTemporarySession().finally(() => {
+      Alert.alert('Access Ended', 'Your temporary access window has ended.');
+      router.replace('/');
+    });
+  }, [now, session]);
 
   useEffect(() => {
     loadSession();
@@ -103,10 +144,8 @@ export default function TemporaryDashboard() {
         return;
       }
 
-      Alert.alert(
-        'Door Command Sent 🔓',
-        'The door open command has been created. The door will unlock shortly.',
-      );
+      // Command accepted: the unlock button now follows it until the door confirms.
+      trackCommand(data.command_id);
     } catch (err) {
       console.error('TEMP_OPEN_DOOR: unexpected error', err);
       Alert.alert('Error', 'An unexpected error occurred.');
@@ -122,12 +161,7 @@ export default function TemporaryDashboard() {
   }
 
   if (loading || !session) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#0284c7" />
-        <Text style={styles.loadingText}>Checking access permissions...</Text>
-      </View>
-    );
+    return <LairLoader text="Checking access permissions…" />;
   }
 
   const formattedExpiry = new Date(session.expiresAt).toLocaleString(undefined, {
@@ -138,231 +172,183 @@ export default function TemporaryDashboard() {
     minute: '2-digit',
   });
 
+  const msLeft = Math.max(0, new Date(session.expiresAt).getTime() - now);
+  const hLeft = Math.floor(msLeft / 3600000);
+  const mLeft = Math.floor((msLeft % 3600000) / 60000);
+  const sLeft = Math.floor((msLeft % 60000) / 1000);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const countdownColor = msLeft < 5 * 60000 ? C.red : msLeft < 15 * 60000 ? C.amber : C.green;
+  const countdownWords =
+    hLeft > 0 ? `${hLeft}h ${mLeft}m` : mLeft > 0 ? `${mLeft}m ${sLeft}s` : `${sLeft}s`;
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.brand}>VAJRAX SMART DOOR</Text>
-        <Text style={styles.title}>Temporary Access</Text>
-        <Text style={styles.userGreeting}>
-          Logged in as:{' '}
-          <Text style={styles.boldWhite}>{session.name || session.accessId}</Text>
-        </Text>
-      </View>
-
-      <View style={styles.statusRow}>
-        <View style={styles.statusBox}>
-          <Text style={styles.statusBoxLabel}>ACCESS STATUS</Text>
-          <Text style={styles.activeText}>ACTIVE</Text>
+    <LairRoot>
+      <ScrollView contentContainerStyle={styles.container}>
+        <View style={styles.topBar}>
+          <Emblem size={44} />
+          <View style={styles.topBarText}>
+            <Text style={styles.topBrand}>VAJRAX</Text>
+            <Text style={styles.topUser}>
+              GUEST · <Text style={styles.topUserName}>{session.name || session.accessId}</Text>
+            </Text>
+          </View>
+          <Badge text="TEMPORARY" tone="amber" />
         </View>
 
-        <View style={styles.statusBox}>
-          <Text style={styles.statusBoxLabel}>DOOR ACCESS</Text>
-          <Text style={styles.authorizedText}>ENABLED</Text>
-        </View>
-      </View>
+        <LairTitle kicker="GUEST DECK" title="MAIN DOOR" />
 
-      <View style={styles.card}>
-        <Text style={styles.cardHeader}>ACCESS DETAILS</Text>
-
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Access ID</Text>
-          <Text style={styles.infoValue}>{session.accessId}</Text>
+        <View style={styles.statusRow}>
+          <StatusLight label="Access status" value="ACTIVE" tone="green" />
+          <StatusLight
+            label="Door link"
+            value={health.online === null ? 'CHECKING' : health.online ? 'ONLINE' : 'OFFLINE'}
+            tone={health.online === null ? 'dim' : health.online ? 'green' : 'red'}
+            detail={lastSeenText(health)}
+          />
         </View>
 
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Valid Until</Text>
-          <Text style={styles.infoValueHighlight}>{formattedExpiry}</Text>
-        </View>
-      </View>
+        <HudPanel title="ACCESS WINDOW" accent={countdownColor}>
+          <Text style={styles.countLabel}>ACCESS ENDS IN</Text>
+          <Text style={[styles.countValue, { color: countdownColor }]}>
+            {hLeft > 99 ? '99+' : two(hLeft)}:{two(mLeft)}:{two(sLeft)}
+          </Text>
+          <Text style={styles.countWords}>
+            {countdownWords} left · you will be logged out automatically
+          </Text>
+        </HudPanel>
 
-      <View style={styles.doorCard}>
-        <Text style={styles.cardHeader}>DOOR CONTROL</Text>
-        <Text style={styles.cardDesc}>
-          Tap to trigger the electronic relay and unlock the door.
-        </Text>
+        <HudPanel title="LOCK CONTROL" style={styles.corePanel}>
+          <UnlockCore
+            onPress={handleOpenDoor}
+            disabled={opening}
+            loading={opening}
+            phase={phase}
+            offline={health.online === false}
+          />
+        </HudPanel>
 
-        <Pressable
-          style={[styles.openButton, opening && styles.buttonDisabled]}
-          onPress={handleOpenDoor}
-          disabled={opening}
-        >
-          {opening ? (
-            <ActivityIndicator color="#ffffff" />
-          ) : (
-            <Text style={styles.openButtonText}>🔓  OPEN DOOR</Text>
-          )}
-        </Pressable>
+        <HudPanel title="CLEARANCE DETAILS" accent={C.amber}>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>ACCESS ID</Text>
+            <Text style={styles.infoValue}>{session.accessId}</Text>
+          </View>
+
+          <View style={[styles.infoRow, styles.infoRowLast]}>
+            <Text style={styles.infoLabel}>VALID UNTIL</Text>
+            <Text style={styles.infoValueHighlight}>{formattedExpiry}</Text>
+          </View>
+        </HudPanel>
 
         <Text style={styles.doorNote}>
-          Every unlock request is authenticated by Supabase and logged with server timestamps.
+          EVERY UNLOCK IS AUTHENTICATED AND LOGGED WITH SERVER TIMESTAMPS
         </Text>
-      </View>
 
-      <Pressable style={styles.logoutButton} onPress={handleLogout}>
-        <Text style={styles.logoutButtonText}>LOGOUT</Text>
-      </Pressable>
-    </ScrollView>
+        <HudButton
+          label="LOGOUT"
+          variant="danger"
+          compact
+          onPress={handleLogout}
+        />
+      </ScrollView>
+    </LairRoot>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0f172a',
-  },
-  loadingText: {
-    marginTop: 14,
-    color: '#94a3b8',
-    fontSize: 14,
-  },
   container: {
     flexGrow: 1,
-    backgroundColor: '#0f172a',
-    padding: 24,
-    paddingTop: 65,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingTop: 58,
+    paddingBottom: 36,
   },
-  header: {
-    marginBottom: 20,
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 26,
   },
-  brand: {
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 3,
-    color: '#38bdf8',
+  topBarText: {
+    flex: 1,
+    marginLeft: 12,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#ffffff',
-    marginTop: 4,
-  },
-  userGreeting: {
+  topBrand: {
+    fontFamily: F.display,
     fontSize: 15,
-    color: '#94a3b8',
-    marginTop: 8,
+    letterSpacing: 3,
+    color: C.text,
   },
-  boldWhite: {
-    color: '#ffffff',
-    fontWeight: '700',
+  topUser: {
+    fontFamily: F.displaySemi,
+    fontSize: 9,
+    letterSpacing: 1.8,
+    color: C.mute,
+    marginTop: 3,
+  },
+  topUserName: {
+    color: C.amber,
   },
   statusRow: {
     flexDirection: 'row',
     gap: 12,
     marginBottom: 16,
+    marginTop: -8,
   },
-  statusBox: {
-    flex: 1,
-    backgroundColor: '#1e293b',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
+  countLabel: {
+    fontFamily: F.displaySemi,
+    fontSize: 10,
+    letterSpacing: 2.5,
+    color: C.mute,
   },
-  statusBoxLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748b',
-    letterSpacing: 1,
-    marginBottom: 6,
+  countValue: {
+    fontFamily: F.display,
+    fontSize: 40,
+    letterSpacing: 3,
+    marginTop: 4,
   },
-  activeText: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#10b981',
+  countWords: {
+    fontFamily: F.body,
+    fontSize: 15,
+    color: C.mute,
+    marginTop: 2,
   },
-  authorizedText: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#38bdf8',
-  },
-  card: {
-    backgroundColor: '#1e293b',
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 16,
-  },
-  doorCard: {
-    backgroundColor: '#1e293b',
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 24,
-  },
-  cardHeader: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#64748b',
-    letterSpacing: 1.5,
-    marginBottom: 14,
-  },
-  cardDesc: {
-    fontSize: 14,
-    color: '#94a3b8',
-    lineHeight: 20,
-    marginBottom: 20,
+  corePanel: {
+    paddingVertical: 22,
   },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 10,
+    alignItems: 'center',
+    paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: C.line,
+  },
+  infoRowLast: {
+    borderBottomWidth: 0,
   },
   infoLabel: {
-    fontSize: 14,
-    color: '#94a3b8',
+    fontFamily: F.displaySemi,
+    fontSize: 10,
+    letterSpacing: 2,
+    color: C.mute,
   },
   infoValue: {
+    fontFamily: F.mono,
     fontSize: 15,
     fontWeight: '700',
-    color: '#ffffff',
+    color: C.text,
   },
   infoValueHighlight: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#f59e0b',
-  },
-  openButton: {
-    backgroundColor: '#0284c7',
-    borderRadius: 14,
-    paddingVertical: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  openButtonText: {
-    color: '#ffffff',
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: 1,
+    fontFamily: F.bodyBold,
+    fontSize: 16,
+    color: C.amber,
   },
   doorNote: {
-    marginTop: 12,
+    fontFamily: F.displaySemi,
+    fontSize: 9,
+    letterSpacing: 1.6,
+    color: C.dim,
     textAlign: 'center',
-    fontSize: 12,
-    color: '#64748b',
-    lineHeight: 18,
-  },
-  logoutButton: {
-    alignItems: 'center',
-    paddingVertical: 14,
-    backgroundColor: '#1e293b',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#dc2626',
-  },
-  logoutButtonText: {
-    color: '#ef4444',
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 1,
+    lineHeight: 15,
+    marginBottom: 14,
+    marginTop: -2,
   },
 });

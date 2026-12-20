@@ -313,9 +313,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    const activityEvent = commandSuccess
-      ? "REMOTE_OPEN_EXECUTED"
-      : "REMOTE_OPEN_FAILED";
+    const isTempUser = Boolean(command.requested_by_temporary_user);
+    const activityEvent = isTempUser
+      ? (commandSuccess ? "TEMPORARY_REMOTE_OPEN_EXECUTED" : "TEMPORARY_REMOTE_OPEN_FAILED")
+      : (commandSuccess ? "REMOTE_OPEN_EXECUTED" : "REMOTE_OPEN_FAILED");
 
     const { error: activityError } =
       await supabase

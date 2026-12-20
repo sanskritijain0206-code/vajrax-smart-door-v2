@@ -37,6 +37,11 @@ const char* DEVICE_ID = VAJRAX_DEVICE_ID;
 const char* SUPABASE_URL =
   "https://qjbvjahowidxeckgikdh.supabase.co";
 
+// Publishable (public) key: only lets the board call door_poll, which still
+// checks the device secret. Safe to ship in firmware.
+const char* SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_-svOLNfTwgdbhk9hnm8IuA_D8xG-aNO";
+
 
 // ---------------- TIMING ----------------
 
@@ -631,7 +636,7 @@ void pollSupabase() {
 
   String url =
     String(SUPABASE_URL) +
-    "/functions/v1/door-poll";
+    "/rest/v1/rpc/door_poll";   // Postgres RPC: not counted as an Edge Function call
 
 
   Serial.println();
@@ -664,25 +669,20 @@ void pollSupabase() {
   );
 
 
-  String authorization =
-    "Bearer " +
-    String(VAJRAX_DEVICE_SECRET);
-
-
   https.addHeader(
-    "Authorization",
-    authorization
+    "apikey",
+    SUPABASE_PUBLISHABLE_KEY
   );
 
 
   String body =
     String("{") +
 
-    "\"device_id\":\"" +
+    "\"p_device_id\":\"" +
     String(VAJRAX_DEVICE_ID) +
     "\"," +
 
-    "\"device_secret\":\"" +
+    "\"p_device_secret\":\"" +
     String(VAJRAX_DEVICE_SECRET) +
     "\"" +
 
