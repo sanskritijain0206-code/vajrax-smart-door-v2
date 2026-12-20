@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -29,6 +29,7 @@ import {
   TemporarySession,
 } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
+import { lastSeenText, useDoorStatus } from '../../lib/useDoorStatus';
 
 const DOOR_ID = '2ee86422-92d3-4354-82a5-183c0551d68b';
 
@@ -36,6 +37,13 @@ export default function TemporaryDashboard() {
   const [session, setSession] = useState<TemporarySession | null>(null);
   const [opening, setOpening] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  // Live door health + unlock confirmation (read-only door_status RPC)
+  const getToken = useCallback(
+    async () => (await getTemporarySession())?.sessionToken ?? null,
+    [],
+  );
+  const { health, phase, trackCommand } = useDoorStatus(getToken, DOOR_ID);
 
   // UI: live countdown to access expiry, with automatic logout at zero.
   const [now, setNow] = useState(Date.now());
@@ -136,11 +144,8 @@ export default function TemporaryDashboard() {
         return;
       }
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      Alert.alert(
-        'Door Command Sent 🔓',
-        'The door open command has been created. The door will unlock shortly.',
-      );
+      // Command accepted: the unlock button now follows it until the door confirms.
+      trackCommand(data.command_id);
     } catch (err) {
       console.error('TEMP_OPEN_DOOR: unexpected error', err);
       Alert.alert('Error', 'An unexpected error occurred.');
@@ -194,7 +199,12 @@ export default function TemporaryDashboard() {
 
         <View style={styles.statusRow}>
           <StatusLight label="Access status" value="ACTIVE" tone="green" />
-          <StatusLight label="Door access" value="ENABLED" tone="cyan" />
+          <StatusLight
+            label="Door link"
+            value={health.online === null ? 'CHECKING' : health.online ? 'ONLINE' : 'OFFLINE'}
+            tone={health.online === null ? 'dim' : health.online ? 'green' : 'red'}
+            detail={lastSeenText(health)}
+          />
         </View>
 
         <HudPanel title="ACCESS WINDOW" accent={countdownColor}>
@@ -212,6 +222,8 @@ export default function TemporaryDashboard() {
             onPress={handleOpenDoor}
             disabled={opening}
             loading={opening}
+            phase={phase}
+            offline={health.online === false}
           />
         </HudPanel>
 

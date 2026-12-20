@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -7,7 +7,6 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import {
   Badge,
   C,
@@ -25,6 +24,7 @@ import {
 
 import { clearAdminSession, getAdminSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
+import { lastSeenText, useDoorStatus } from '../../lib/useDoorStatus';
 
 const DOOR_ID = '2ee86422-92d3-4354-82a5-183c0551d68b';
 
@@ -32,6 +32,13 @@ export default function AdminDashboard() {
   const [adminId, setAdminId] = useState('');
   const [opening, setOpening] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+
+  // Live door health + unlock confirmation (read-only door_status RPC)
+  const getToken = useCallback(
+    async () => (await getAdminSession())?.sessionToken ?? null,
+    [],
+  );
+  const { health, phase, trackCommand } = useDoorStatus(getToken, DOOR_ID);
 
   useEffect(() => {
     checkSession();
@@ -134,11 +141,8 @@ export default function AdminDashboard() {
         return;
       }
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      Alert.alert(
-        'Door Command Sent',
-        'The door open command has been created successfully.',
-      );
+      // Command accepted: the unlock button now follows it until the door confirms.
+      trackCommand(data.command_id);
     } catch (error) {
       console.error(
         'OPEN DOOR: unexpected error:',
@@ -185,8 +189,17 @@ export default function AdminDashboard() {
         <LairTitle kicker="CONTROL DECK" title="MAIN DOOR" />
 
         <View style={styles.statusRow}>
-          <StatusLight label="Door link" value="ONLINE" tone="green" />
-          <StatusLight label="Remote access" value="ENABLED" tone="cyan" />
+          <StatusLight
+            label="Door link"
+            value={health.online === null ? 'CHECKING' : health.online ? 'ONLINE' : 'OFFLINE'}
+            tone={health.online === null ? 'dim' : health.online ? 'green' : 'red'}
+            detail={lastSeenText(health)}
+          />
+          <StatusLight
+            label="Remote access"
+            value={health.remoteEnabled === false ? 'DISABLED' : 'ENABLED'}
+            tone={health.remoteEnabled === false ? 'amber' : 'cyan'}
+          />
         </View>
 
         <HudPanel title="LOCK CONTROL" style={styles.corePanel}>
@@ -194,6 +207,8 @@ export default function AdminDashboard() {
             onPress={openDoor}
             disabled={opening}
             loading={opening}
+            phase={phase}
+            offline={health.online === false}
           />
         </HudPanel>
 

@@ -239,14 +239,16 @@ export function StatusLight({
   label,
   value,
   tone = 'green',
+  detail,
   style,
 }: {
   label: string;
   value: string;
-  tone?: 'green' | 'cyan' | 'amber' | 'red';
+  tone?: 'green' | 'cyan' | 'amber' | 'red' | 'dim';
+  detail?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const color = { green: C.green, cyan: C.cyan, amber: C.amber, red: C.red }[tone];
+  const color = { green: C.green, cyan: C.cyan, amber: C.amber, red: C.red, dim: C.mute }[tone];
   return (
     <View style={[s.status, style]}>
       <Text style={s.statusLabel}>{label.toUpperCase()}</Text>
@@ -254,6 +256,7 @@ export function StatusLight({
         <View style={[s.dot, { backgroundColor: color, shadowColor: color }]} />
         <Text style={[s.statusValue, { color }]}>{value}</Text>
       </View>
+      {detail ? <Text style={s.statusDetail}>{detail}</Text> : null}
     </View>
   );
 }
@@ -270,43 +273,69 @@ export function Badge({ text, tone }: { text: string; tone: 'green' | 'amber' | 
 }
 
 /** Big circular "reactor" unlock control. */
+export type CorePhase = 'idle' | 'sent' | 'received' | 'unlocked' | 'failed' | 'noresponse';
+
+const CORE_PHASES: Record<CorePhase, { label: string; hint: string; icon: string; color: string; ring: string }> = {
+  idle: { label: 'OPEN DOOR', hint: 'TAP TO RELEASE LOCK', icon: '⏻', color: C.cyan, ring: C.lineStrong },
+  sent: { label: 'SENT', hint: 'WAITING FOR THE DOOR…', icon: '↯', color: C.cyan, ring: C.cyanSoft },
+  received: { label: 'RECEIVED', hint: 'DOOR IS RELEASING THE LOCK…', icon: '◎', color: C.cyan, ring: C.cyanSoft },
+  unlocked: { label: 'UNLOCKED', hint: 'DOOR CONFIRMED · LOCK RELEASED', icon: '✓', color: C.green, ring: C.green },
+  failed: { label: 'FAILED', hint: 'THE DOOR REPORTED A FAULT', icon: '✕', color: C.red, ring: C.red },
+  noresponse: { label: 'NO REPLY', hint: 'DOOR DID NOT CONFIRM · CHECK POWER / WI-FI', icon: '!', color: C.amber, ring: C.amber },
+};
+
 export function UnlockCore({
   onPress,
   disabled,
   loading,
-  label = 'OPEN DOOR',
-  hint = 'TAP TO RELEASE LOCK',
+  phase = 'idle',
+  offline,
 }: {
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
-  label?: string;
-  hint?: string;
+  phase?: CorePhase;
+  offline?: boolean;
 }) {
+  const ph = CORE_PHASES[phase];
+  const tracking = phase === 'sent' || phase === 'received';
+  const hint = loading
+    ? 'TRANSMITTING COMMAND…'
+    : phase === 'idle' && offline
+      ? 'DOOR OFFLINE · COMMAND MAY NOT RUN'
+      : ph.hint;
   return (
     <View style={{ alignItems: 'center', paddingVertical: 8 }}>
       <View style={s.coreRingOuter}>
-        <View style={s.coreRingMid}>
+        <View style={[s.coreRingMid, { borderColor: ph.ring }]}>
           <Pressable
             onPress={onPress}
             onPressIn={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
             }}
-            disabled={disabled}
-            style={({ pressed }) => [s.core, pressed && s.corePressed, disabled && { opacity: 0.6 }]}
+            disabled={disabled || tracking}
+            style={({ pressed }) => [
+              s.core,
+              { backgroundColor: ph.color, borderColor: ph.color, shadowColor: ph.color },
+              pressed && s.corePressed,
+              (disabled || tracking) && !loading && phase === 'idle' && { opacity: 0.6 },
+            ]}
           >
-            {loading ? (
-              <ActivityIndicator size="large" color="#01161c" />
+            {loading || tracking ? (
+              <>
+                <ActivityIndicator size="large" color="#01161c" />
+                {tracking ? <Text style={[s.coreLabel, { marginTop: 6 }]}>{ph.label}</Text> : null}
+              </>
             ) : (
               <>
-                <Text style={s.coreIcon}>⏻</Text>
-                <Text style={s.coreLabel}>{label}</Text>
+                <Text style={s.coreIcon}>{ph.icon}</Text>
+                <Text style={s.coreLabel}>{ph.label}</Text>
               </>
             )}
           </Pressable>
         </View>
       </View>
-      <Text style={s.coreHint}>{loading ? 'TRANSMITTING COMMAND…' : hint}</Text>
+      <Text style={[s.coreHint, phase !== 'idle' && { color: ph.color }]}>{hint}</Text>
     </View>
   );
 }
@@ -408,6 +437,7 @@ export const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
   },
   statusValue: { fontFamily: F.display, fontSize: 15, letterSpacing: 1.5 },
+  statusDetail: { fontFamily: F.body, fontSize: 13, color: C.mute, marginTop: 4 },
 
   badge: {
     flexDirection: 'row',

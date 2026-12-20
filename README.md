@@ -13,6 +13,7 @@ A React Native app talks to Supabase Edge Functions. An ESP8266 board at the doo
 | | |
 |---|---|
 | **Admin control** | Admin login, one-tap remote unlock, full activity log |
+| **Live door status** | Real ONLINE / OFFLINE from the board's heartbeat ("seen 3s ago"), and every unlock is tracked until the door confirms it: *sent → received → UNLOCKED ✓*, or *no reply* if the board never answers |
 | **Temporary access** | Issue guest credentials with a start and expiry time (quick presets +1h / +4h / +24h / +7d), then disable or revoke them at any time |
 | **Guest dashboard** | Guests log in with an Access ID and passcode, see a live countdown, and are logged out automatically when their window ends |
 | **Share credentials** | Copy or send new guest details straight to WhatsApp |
@@ -34,14 +35,15 @@ A React Native app talks to Supabase Edge Functions. An ESP8266 board at the doo
       admins · temporary_users · temporary_sessions · admin_sessions
       doors · door_commands · activity_logs
       ▲
-      │  door-poll  (every ~700 ms)      door-ack (after the relay fires)
+      │  door_poll RPC (every ~700 ms)   door-ack (after the relay fires)
       │
  ESP8266 door controller ──► relay ──► lock
 ```
 
 1. A user taps **OPEN DOOR**. The app calls `request-door-open` with its session token.
 2. The function checks the session on the server, then writes a pending row to `door_commands`.
-3. The door board picks it up through `door-poll`, pulses the relay, and confirms through `door-ack`.
+3. The door board picks it up through `door_poll` (a Postgres function over REST, so constant polling doesn't use Edge Function quota), pulses the relay, and confirms through `door-ack`.
+4. Meanwhile the app follows the command with `door_status` and shows **UNLOCKED ✓** only once the board has confirmed it.
 
 ## Security
 
